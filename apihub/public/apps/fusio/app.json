@@ -1,0 +1,20 @@
+{
+    "name": "fusio",
+    "author": {
+        "id": 2,
+        "name": "fusio",
+        "verified": true
+    },
+    "version": "5.2.3",
+    "icon": "window-fullscreen",
+    "summary": "The official Fusio backend app to develop, configure and maintain your API",
+    "description": "The official Fusio backend app to develop, configure and maintain your API",
+    "cost": 0,
+    "scopes": [
+        "backend",
+        "consumer",
+        "authorization"
+    ],
+    "downloadUrl": "https://github.com/apioo/fusio-apps-backend/releases/download/v5.2.3/fusio.zip",
+    "hash": "895a3cde391298faad54ad085930e01df9419219"
+}

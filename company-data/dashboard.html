@@ -1,0 +1,276 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Office Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f4f4f4; }
+        .container { margin-top: 40px; }
+        .error { color: red; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+        <nav class="navbar navbar-expand-lg navbar-light bg-light">
+            <div class="container-fluid">
+                <a class="navbar-brand" href="#">Company App</a>
+                <div class="d-flex ms-auto align-items-center" id="userStatus"></div>
+            </div>
+        </nav>
+    <div class="container">
+        <div class="row mb-3">
+            <div class="col-12 d-flex justify-content-between align-items-center">
+                <h2 class="mb-0">Office Records</h2>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#officeModal" onclick="openModal()">Add Office</button>
+            </div>
+        </div>
+        <div id="error" class="error"></div>
+        <div class="table-responsive">
+            <table id="officeTable" class="table table-bordered table-striped align-middle">
+                <thead class="table-primary">
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Address 1</th>
+                        <th>Address 2</th>
+                        <th>District</th>
+                        <th>State</th>
+                        <th>Postcode</th>
+                        <th>Phone No</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <nav>
+            <ul class="pagination" id="pagination"></ul>
+        </nav>
+    </div>
+
+        <!-- Bootstrap Modal for Add/Edit -->
+        <div class="modal fade" id="officeModal" tabindex="-1" aria-labelledby="modalTitle" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="modalTitle">Add Office</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="modalError" class="error"></div>
+                        <form id="officeForm">
+                            <input type="hidden" id="officeId" />
+                            <div class="mb-3">
+                                <label for="name" class="form-label">Name</label>
+                                <input type="text" class="form-control" id="name" placeholder="Name" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="address_1" class="form-label">Address 1</label>
+                                <input type="text" class="form-control" id="address_1" placeholder="Address 1" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="address_2" class="form-label">Address 2</label>
+                                <input type="text" class="form-control" id="address_2" placeholder="Address 2" />
+                            </div>
+                            <div class="mb-3">
+                                <label for="district" class="form-label">District</label>
+                                <input type="text" class="form-control" id="district" placeholder="District" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="state" class="form-label">State</label>
+                                <input type="text" class="form-control" id="state" placeholder="State" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="postcode" class="form-label">Postcode</label>
+                                <input type="text" class="form-control" id="postcode" placeholder="Postcode" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="phone_no" class="form-label">Phone No</label>
+                                <input type="text" class="form-control" id="phone_no" placeholder="Phone No" required />
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100" id="saveBtn">Save</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = 'http://apihub.test/data/office';
+        const token = localStorage.getItem('token');
+        let currentPage = 1;
+        let pageSize = 10;
+        let totalPages = 1;
+
+        function getAuthHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+            };
+        }
+
+        async function fetchOffices(page = 1) {
+            document.getElementById('error').textContent = '';
+            try {
+                // Always sort by id ascending, 10 records per page
+                pageSize = 10;
+                const startIndex = (page - 1) * pageSize;
+                const params = new URLSearchParams({
+                    count: pageSize,
+                    startIndex: startIndex,
+                    sortBy: 'id',
+                    sortOrder: 'asc'
+                });
+                const response = await fetch(`${API_BASE}?${params.toString()}`, {
+                    headers: getAuthHeaders()
+                });
+                if (!response.ok) throw new Error('Failed to fetch records');
+                const data = await response.json();
+                // Use 'entry' for records
+                renderTable(data.entry || []);
+                // Calculate total pages
+                const totalResults = data.totalResults || 0;
+                const itemsPerPage = data.itemsPerPage || pageSize;
+                const totalPages = Math.max(1, Math.ceil(totalResults / itemsPerPage));
+                renderPagination(page, totalPages);
+            } catch (err) {
+                document.getElementById('error').textContent = err.message;
+            }
+        }
+
+        function renderTable(records) {
+            const tbody = document.querySelector('#officeTable tbody');
+            tbody.innerHTML = '';
+            records.forEach(record => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${record.id}</td>
+                    <td>${record.name}</td>
+                    <td>${record.address_1}</td>
+                    <td>${record.address_2 || ''}</td>
+                    <td>${record.district}</td>
+                    <td>${record.state}</td>
+                    <td>${record.postcode}</td>
+                    <td>${record.phone_no}</td>
+                    <td class="actions">
+                        <button class="btn btn-secondary btn-sm me-1" onclick="editOffice(${record.id})">Edit</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteOffice(${record.id})">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderPagination(page, total) {
+            currentPage = page;
+            totalPages = total;
+            const pagination = document.getElementById('pagination');
+            pagination.innerHTML = '';
+            for (let i = 1; i <= totalPages; i++) {
+                const li = document.createElement('li');
+                li.className = 'page-item' + (i === page ? ' active' : '');
+                const btn = document.createElement('button');
+                btn.textContent = i;
+                btn.className = 'page-link';
+                btn.onclick = () => fetchOffices(i);
+                li.appendChild(btn);
+                pagination.appendChild(li);
+            }
+        }
+
+        function openModal(edit = false, record = null) {
+            document.getElementById('modalError').textContent = '';
+            document.getElementById('officeForm').reset();
+            document.getElementById('officeId').value = '';
+            document.getElementById('modalTitle').textContent = edit ? 'Edit Office' : 'Add Office';
+            if (edit && record) {
+                document.getElementById('officeId').value = record.id;
+                document.getElementById('name').value = record.name;
+                document.getElementById('address_1').value = record.address_1;
+                document.getElementById('address_2').value = record.address_2 || '';
+                document.getElementById('district').value = record.district;
+                document.getElementById('state').value = record.state;
+                document.getElementById('postcode').value = record.postcode;
+                document.getElementById('phone_no').value = record.phone_no;
+            }
+        }
+
+        function closeModal() {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('officeModal'));
+            if (modal) modal.hide();
+        }
+
+        document.getElementById('officeForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            document.getElementById('modalError').textContent = '';
+            const id = document.getElementById('officeId').value;
+            const payload = {
+                name: document.getElementById('name').value,
+                address_1: document.getElementById('address_1').value,
+                address_2: document.getElementById('address_2').value,
+                district: document.getElementById('district').value,
+                state: document.getElementById('state').value,
+                postcode: document.getElementById('postcode').value,
+                phone_no: document.getElementById('phone_no').value
+            };
+            try {
+                let response;
+                if (id) {
+                    response = await fetch(`${API_BASE}/${id}`, {
+                        method: 'PUT',
+                        headers: getAuthHeaders(),
+                        body: JSON.stringify(payload)
+                    });
+                } else {
+                    response = await fetch(API_BASE, {
+                        method: 'POST',
+                        headers: getAuthHeaders(),
+                        body: JSON.stringify(payload)
+                    });
+                }
+                if (!response.ok) throw new Error('Failed to save record');
+                closeModal();
+                fetchOffices(currentPage);
+            } catch (err) {
+                document.getElementById('modalError').textContent = err.message;
+            }
+        });
+
+        async function editOffice(id) {
+            document.getElementById('error').textContent = '';
+            try {
+                const response = await fetch(`${API_BASE}/${id}`, {
+                    headers: getAuthHeaders()
+                });
+                if (!response.ok) throw new Error('Failed to fetch record');
+                const record = await response.json();
+                openModal(true, record);
+            } catch (err) {
+                document.getElementById('error').textContent = err.message;
+            }
+        }
+
+        async function deleteOffice(id) {
+            if (!confirm('Are you sure you want to delete this office?')) return;
+            document.getElementById('error').textContent = '';
+            try {
+                const response = await fetch(`${API_BASE}/${id}`, {
+                    method: 'DELETE',
+                    headers: getAuthHeaders()
+                });
+                if (!response.ok) throw new Error('Failed to delete record');
+                fetchOffices(currentPage);
+            } catch (err) {
+                document.getElementById('error').textContent = err.message;
+            }
+        }
+
+    // Remove custom modal close handler, Bootstrap handles modal closing
+
+        // Initial fetch
+        fetchOffices();
+    </script>
+</body>
+</html>

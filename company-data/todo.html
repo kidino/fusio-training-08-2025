@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Todo Tasks</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f4f4f4; }
+        .container { margin-top: 40px; }
+        .error { color: red; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+        <nav class="navbar navbar-expand-lg navbar-light bg-light">
+            <div class="container-fluid">
+                <a class="navbar-brand" href="#">Company App</a>
+                <div class="d-flex ms-auto align-items-center" id="userStatus"></div>
+            </div>
+        </nav>
+    <div class="container">
+        <h2 class="mb-4">Todo Tasks</h2>
+        <div id="error" class="error"></div>
+        <form id="todoForm" class="mb-4">
+            <div class="input-group">
+                <input type="text" id="task" class="form-control" placeholder="New task..." required />
+                <button class="btn btn-primary" type="submit">Add</button>
+            </div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped align-middle">
+                <thead class="table-primary">
+                    <tr>
+                        <th>ID</th>
+                        <th>Task</th>
+                        <th>Status</th>
+                        <th>Created At</th>
+                        <th>Completed At</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="todoTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = 'http://apihub.test/todo';
+        const token = localStorage.getItem('token');
+
+        function getAuthHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+            };
+        }
+
+        async function fetchTodos() {
+            document.getElementById('error').textContent = '';
+            try {
+                const response = await fetch(API_BASE, {
+                    headers: getAuthHeaders()
+                });
+                if (!response.ok) throw new Error('Failed to fetch todos');
+                const result = await response.json();
+                renderTable(result.data || []);
+            } catch (err) {
+                document.getElementById('error').textContent = err.message;
+            }
+        }
+
+        function renderTable(todos) {
+            const tbody = document.getElementById('todoTableBody');
+            tbody.innerHTML = '';
+            todos.forEach(todo => {
+                const tr = document.createElement('tr');
+                let strike = todo.status == 1 ? ' style="text-decoration:line-through"' : '';
+                if (todo.status == 1) {
+                    tr.style.opacity = '0.5';
+                }
+                tr.innerHTML = `
+                    <td${strike}>${todo.id}</td>
+                    <td${strike}>${todo.task}</td>
+                    <td${strike}>${todo.status == 1 ? '<span class=\'badge bg-success\'>Completed</span>' : '<span class=\'badge bg-warning text-dark\'>Pending</span>'}</td>
+                    <td${strike}>${todo.created_at || ''}</td>
+                    <td${strike}>${todo.completed_at || ''}</td>
+                    <td>
+                        <button class="btn btn-sm btn-secondary" onclick="toggleComplete(${todo.id})">Toggle Complete</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById('todoForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            document.getElementById('error').textContent = '';
+            const task = document.getElementById('task').value;
+            try {
+                const response = await fetch(API_BASE, {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ task })
+                });
+                if (!response.ok) throw new Error('Failed to add todo');
+                document.getElementById('task').value = '';
+                fetchTodos();
+            } catch (err) {
+                document.getElementById('error').textContent = err.message;
+            }
+        });
+
+        async function toggleComplete(id) {
+            document.getElementById('error').textContent = '';
+            try {
+                const response = await fetch(`${API_BASE}/${id}`, {
+                    method: 'PUT',
+                    headers: getAuthHeaders()
+                });
+                if (!response.ok) throw new Error('Failed to toggle status');
+                fetchTodos();
+            } catch (err) {
+                document.getElementById('error').textContent = err.message;
+            }
+        }
+
+        fetchTodos();
+    </script>
+</body>
+</html>
